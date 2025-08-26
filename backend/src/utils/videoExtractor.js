@@ -1,83 +1,42 @@
 /**
  * Video extractor utility
- * Handles interaction with yt-dlp to extract video information and download links
+ * Works with yt-dlp-exec directly to avoid spawn ENOENT issues
  */
 
-const YTDlpWrap = require('yt-dlp-wrap').default;
+const ytDlpExec = require('yt-dlp-exec');
 const { validateUrl } = require('./urlValidator');
 
-// Initialize yt-dlp wrapper using the built-in yt-dlp-exec binary
-const ytDlp = new YTDlpWrap();
-
 /**
- * Normalize video formats for consistent response structure
+ * Normalize video formats
  */
 const normalizeFormats = (formats) => {
   if (!formats || !Array.isArray(formats)) return [];
-
   return formats
-    .filter(format => format && format.format_id)
-    .map(format => ({
-      id: format.format_id,
-      ext: format.ext || '',
-      resolution: format.resolution || 'unknown',
-      fps: format.fps || 0,
-      filesize: format.filesize || format.filesize_approx || 0,
-      filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0),
-      vcodec: format.vcodec || 'none',
-      acodec: format.acodec || 'none',
-      format_note: format.format_note || '',
-      is_audio_only: format.vcodec === 'none' && format.acodec !== 'none',
-      is_video_only: format.vcodec !== 'none' && format.acodec === 'none',
-      has_both: format.vcodec !== 'none' && format.acodec !== 'none'
+    .filter(f => f && f.format_id)
+    .map(f => ({
+      id: f.format_id,
+      ext: f.ext || '',
+      resolution: f.resolution || 'unknown',
+      fps: f.fps || 0,
+      filesize: f.filesize || f.filesize_approx || 0,
+      filesize_formatted: formatFileSize(f.filesize || f.filesize_approx || 0),
+      vcodec: f.vcodec || 'none',
+      acodec: f.acodec || 'none',
+      format_note: f.format_note || '',
+      is_audio_only: f.vcodec === 'none' && f.acodec !== 'none',
+      is_video_only: f.vcodec !== 'none' && f.acodec === 'none',
+      has_both: f.vcodec !== 'none' && f.acodec !== 'none'
     }));
 };
 
 /**
- * Format file size in human-readable format
+ * Format file size
  */
 const formatFileSize = (bytes) => {
   if (!bytes || isNaN(bytes)) return '0 B';
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
-};
-
-/**
- * Fetch video metadata and available formats
- */
-const fetchVideoInfo = async (url) => {
-  const validation = validateUrl(url);
-  if (!validation.isValid) throw new Error(validation.message);
-
-  try {
-    const videoInfo = await ytDlp.getVideoInfo(url);
-    const formats = normalizeFormats(videoInfo.formats);
-    const audioFormats = formats.filter(f => f.is_audio_only);
-    const videoFormats = formats.filter(f => f.is_video_only);
-    const combinedFormats = formats.filter(f => f.has_both);
-
-    return {
-      status: 'success',
-      platform: validation.platform,
-      info: {
-        id: videoInfo.id || '',
-        title: videoInfo.title || 'Unknown Title',
-        description: videoInfo.description || '',
-        thumbnail: videoInfo.thumbnail || '',
-        duration: videoInfo.duration || 0,
-        duration_formatted: formatDuration(videoInfo.duration || 0),
-        uploader: videoInfo.uploader || 'Unknown',
-        upload_date: videoInfo.upload_date || '',
-        view_count: videoInfo.view_count || 0,
-        like_count: videoInfo.like_count || 0,
-        comment_count: videoInfo.comment_count || 0
-      },
-      formats: { audio: audioFormats, video: videoFormats, combined: combinedFormats }
-    };
-  } catch (error) {
-    throw new Error(`Failed to fetch video info: ${error.message}`);
-  }
 };
 
 /**
@@ -93,7 +52,49 @@ const formatDuration = (seconds) => {
 };
 
 /**
- * Get direct download URL for a specific format
+ * Fetch video info
+ */
+const fetchVideoInfo = async (url) => {
+  const validation = validateUrl(url);
+  if (!validation.isValid) throw new Error(validation.message);
+
+  try {
+    const info = await ytDlpExec(url, {
+      dumpSingleJson: true,
+      noWarnings: true,
+      preferFreeFormats: true
+    });
+
+    const formats = normalizeFormats(info.formats);
+    return {
+      status: 'success',
+      platform: validation.platform,
+      info: {
+        id: info.id || '',
+        title: info.title || 'Unknown Title',
+        description: info.description || '',
+        thumbnail: info.thumbnail || '',
+        duration: info.duration || 0,
+        duration_formatted: formatDuration(info.duration || 0),
+        uploader: info.uploader || 'Unknown',
+        upload_date: info.upload_date || '',
+        view_count: info.view_count || 0,
+        like_count: info.like_count || 0,
+        comment_count: info.comment_count || 0
+      },
+      formats: {
+        audio: formats.filter(f => f.is_audio_only),
+        video: formats.filter(f => f.is_video_only),
+        combined: formats.filter(f => f.has_both)
+      }
+    };
+  } catch (err) {
+    throw new Error(`Failed to fetch video info: ${err.message}`);
+  }
+};
+
+/**
+ * Get download URL for a format
  */
 const getDownloadUrl = async (url, formatId) => {
   const validation = validateUrl(url);
@@ -101,13 +102,21 @@ const getDownloadUrl = async (url, formatId) => {
   if (!formatId) throw new Error('Format ID is required');
 
   try {
-    const videoInfo = await ytDlp.getVideoInfo(url);
-    const safeTitle = (videoInfo.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
-    const format = videoInfo.formats.find(f => f.format_id === formatId);
+    const info = await ytDlpExec(url, {
+      dumpSingleJson: true,
+      noWarnings: true,
+      preferFreeFormats: true
+    });
+
+    const format = info.formats.find(f => f.format_id === formatId);
     if (!format) throw new Error(`Format with ID ${formatId} not found`);
+
+    const safeTitle = (info.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
     const ext = format.ext || 'mp4';
     const filename = `${safeTitle}.${ext}`;
-    const downloadUrl = await ytDlp.getDirectDownloadUrl(url, formatId);
+
+    // yt-dlp-exec can give the direct URL by just using the format's url
+    const downloadUrl = format.url;
 
     return {
       status: 'success',
@@ -120,8 +129,8 @@ const getDownloadUrl = async (url, formatId) => {
         filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0)
       }
     };
-  } catch (error) {
-    throw new Error(`Failed to get download URL: ${error.message}`);
+  } catch (err) {
+    throw new Error(`Failed to get download URL: ${err.message}`);
   }
 };
 
