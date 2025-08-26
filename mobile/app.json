@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Video Downloader",
+    "slug": "video-downloader-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./src/assets/icon.svg",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./src/assets/splash.svg",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "video-downloader-app"
+      }
+    },
+    "hostUri": "localhost:3000",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/adaptive-icon.svg",
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_EXTERNAL_STORAGE"
+      ],
+      "package": "com.videodownloader.app"
+    },
+    "web": {
+      "favicon": "./src/assets/favicon.svg"
+    },
+    "plugins": []
+  }
+}

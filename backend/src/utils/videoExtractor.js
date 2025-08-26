@@ -3,7 +3,7 @@
  * Handles interaction with yt-dlp to extract video information and download links
  */
 
-const { YTDlpWrap } = require('yt-dlp-wrap');
+const YTDlpWrap = require('yt-dlp-wrap').default;
 const path = require('path');
 const { validateUrl } = require('./urlValidator');
 
