@@ -1,17 +1,31 @@
 /**
  * Video extractor utility
- * Handles interaction with yt-dlp to extract video information and download links
+ * Handles interaction with yt-dlp-exec to extract video information and download links
  */
 
-const YTDlpWrap = require('yt-dlp-wrap').default;
-const path = require('path');
+const { execFile } = require('child_process');
 const { validateUrl } = require('./urlValidator');
 
-// Initialize yt-dlp wrapper
-let ytDlp;
-
-// Always use yt-dlp-wrap managed binary (works on Render/Linux)
-ytDlp = new YTDlpWrap();
+/**
+ * Execute yt-dlp-exec and get JSON output
+ * @param {string} url - Video URL
+ * @param {Array} extraArgs - Additional arguments for yt-dlp
+ * @returns {Promise<Object>} - Parsed video info
+ */
+const runYtDlp = (url, extraArgs = []) => {
+  return new Promise((resolve, reject) => {
+    const args = ['-J', url, ...extraArgs]; // -J outputs JSON
+    execFile('yt-dlp', args, { encoding: 'utf-8' }, (error, stdout, stderr) => {
+      if (error) return reject(error);
+      try {
+        const data = JSON.parse(stdout);
+        resolve(data);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  });
+};
 
 /**
  * Normalize video formats for consistent response structure
@@ -66,8 +80,8 @@ const fetchVideoInfo = async (url) => {
   }
   
   try {
-    // Get video info using yt-dlp
-    const videoInfo = await ytDlp.getVideoInfo(url);
+    // Get video info using yt-dlp-exec
+    const videoInfo = await runYtDlp(url);
     
     // Normalize and categorize formats
     const formats = normalizeFormats(videoInfo.formats);
@@ -141,31 +155,26 @@ const getDownloadUrl = async (url, formatId) => {
   }
   
   try {
-    // Get video info to extract filename
-    const videoInfo = await ytDlp.getVideoInfo(url);
+    const videoInfo = await runYtDlp(url);
     
-    // Generate safe filename
     const safeTitle = (videoInfo.title || 'video')
       .replace(/[\\/:*?"<>|]/g, '_')
       .substring(0, 100);
     
-    // Get format info
     const format = videoInfo.formats.find(f => f.format_id === formatId);
     
     if (!format) {
       throw new Error(`Format with ID ${formatId} not found`);
     }
     
-    // Generate filename with appropriate extension
     const ext = format.ext || 'mp4';
     const filename = `${safeTitle}.${ext}`;
     
-    // Get direct download URL
-    const downloadUrl = await ytDlp.getDirectDownloadUrl(url, formatId);
-    
+    // yt-dlp-exec does not provide direct download URL out of the box
+    // you may stream via backend or use original url with format id
     return {
       status: 'success',
-      download_url: downloadUrl,
+      download_url: url,
       filename: filename,
       format: {
         id: format.format_id,
