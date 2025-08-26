@@ -1,36 +1,41 @@
 /**
  * Video extractor utility
- * Works with yt-dlp-exec directly to avoid spawn ENOENT issues
+ * Handles interaction with youtube-dl-exec to extract video information and download links
  */
 
-const ytDlpExec = require('yt-dlp-exec');
+const youtubedl = require('youtube-dl-exec');
 const { validateUrl } = require('./urlValidator');
 
 /**
- * Normalize video formats
+ * Normalize video formats for consistent response structure
+ * @param {Array} formats - Raw formats from youtube-dl
+ * @returns {Array} - Normalized formats
  */
 const normalizeFormats = (formats) => {
   if (!formats || !Array.isArray(formats)) return [];
+
   return formats
-    .filter(f => f && f.format_id)
-    .map(f => ({
-      id: f.format_id,
-      ext: f.ext || '',
-      resolution: f.resolution || 'unknown',
-      fps: f.fps || 0,
-      filesize: f.filesize || f.filesize_approx || 0,
-      filesize_formatted: formatFileSize(f.filesize || f.filesize_approx || 0),
-      vcodec: f.vcodec || 'none',
-      acodec: f.acodec || 'none',
-      format_note: f.format_note || '',
-      is_audio_only: f.vcodec === 'none' && f.acodec !== 'none',
-      is_video_only: f.vcodec !== 'none' && f.acodec === 'none',
-      has_both: f.vcodec !== 'none' && f.acodec !== 'none'
+    .filter(format => format && format.format_id)
+    .map(format => ({
+      id: format.format_id,
+      ext: format.ext || '',
+      resolution: format.format_note || 'unknown',
+      fps: format.fps || 0,
+      filesize: format.filesize || format.filesize_approx || 0,
+      filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0),
+      vcodec: format.vcodec || 'none',
+      acodec: format.acodec || 'none',
+      format_note: format.format_note || '',
+      is_audio_only: format.vcodec === 'none' && format.acodec !== 'none',
+      is_video_only: format.vcodec !== 'none' && format.acodec === 'none',
+      has_both: format.vcodec !== 'none' && format.acodec !== 'none'
     }));
 };
 
 /**
- * Format file size
+ * Format file size in human-readable format
+ * @param {number} bytes - Size in bytes
+ * @returns {string} - Formatted size
  */
 const formatFileSize = (bytes) => {
   if (!bytes || isNaN(bytes)) return '0 B';
@@ -40,7 +45,9 @@ const formatFileSize = (bytes) => {
 };
 
 /**
- * Format duration
+ * Format duration in human-readable format
+ * @param {number} seconds
+ * @returns {string}
  */
 const formatDuration = (seconds) => {
   if (!seconds || isNaN(seconds)) return '0:00';
@@ -52,49 +59,56 @@ const formatDuration = (seconds) => {
 };
 
 /**
- * Fetch video info
+ * Fetch video metadata and available formats
+ * @param {string} url
+ * @returns {Promise<Object>}
  */
 const fetchVideoInfo = async (url) => {
   const validation = validateUrl(url);
   if (!validation.isValid) throw new Error(validation.message);
 
   try {
-    const info = await ytDlpExec(url, {
+    const videoInfo = await youtubedl(url, {
       dumpSingleJson: true,
       noWarnings: true,
-      preferFreeFormats: true
+      noCheckCertificate: true,
+      preferFreeFormats: true,
+      youtubeSkipDashManifest: true
     });
 
-    const formats = normalizeFormats(info.formats);
+    const formats = normalizeFormats(videoInfo.formats);
+    const audioFormats = formats.filter(f => f.is_audio_only);
+    const videoFormats = formats.filter(f => f.is_video_only);
+    const combinedFormats = formats.filter(f => f.has_both);
+
     return {
       status: 'success',
       platform: validation.platform,
       info: {
-        id: info.id || '',
-        title: info.title || 'Unknown Title',
-        description: info.description || '',
-        thumbnail: info.thumbnail || '',
-        duration: info.duration || 0,
-        duration_formatted: formatDuration(info.duration || 0),
-        uploader: info.uploader || 'Unknown',
-        upload_date: info.upload_date || '',
-        view_count: info.view_count || 0,
-        like_count: info.like_count || 0,
-        comment_count: info.comment_count || 0
+        id: videoInfo.id || '',
+        title: videoInfo.title || 'Unknown Title',
+        description: videoInfo.description || '',
+        thumbnail: videoInfo.thumbnail || '',
+        duration: videoInfo.duration || 0,
+        duration_formatted: formatDuration(videoInfo.duration || 0),
+        uploader: videoInfo.uploader || 'Unknown',
+        upload_date: videoInfo.upload_date || '',
+        view_count: videoInfo.view_count || 0,
+        like_count: videoInfo.like_count || 0,
+        comment_count: videoInfo.comment_count || 0
       },
-      formats: {
-        audio: formats.filter(f => f.is_audio_only),
-        video: formats.filter(f => f.is_video_only),
-        combined: formats.filter(f => f.has_both)
-      }
+      formats: { audio: audioFormats, video: videoFormats, combined: combinedFormats }
     };
-  } catch (err) {
-    throw new Error(`Failed to fetch video info: ${err.message}`);
+  } catch (error) {
+    throw new Error(`Failed to fetch video info: ${error.message}`);
   }
 };
 
 /**
- * Get download URL for a format
+ * Get direct download URL for a specific format
+ * @param {string} url
+ * @param {string} formatId
+ * @returns {Promise<Object>}
  */
 const getDownloadUrl = async (url, formatId) => {
   const validation = validateUrl(url);
@@ -102,20 +116,22 @@ const getDownloadUrl = async (url, formatId) => {
   if (!formatId) throw new Error('Format ID is required');
 
   try {
-    const info = await ytDlpExec(url, {
+    const videoInfo = await youtubedl(url, {
       dumpSingleJson: true,
       noWarnings: true,
-      preferFreeFormats: true
+      noCheckCertificate: true,
+      preferFreeFormats: true,
+      youtubeSkipDashManifest: true
     });
 
-    const format = info.formats.find(f => f.format_id === formatId);
+    const safeTitle = (videoInfo.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
+    const format = videoInfo.formats.find(f => f.format_id === formatId);
     if (!format) throw new Error(`Format with ID ${formatId} not found`);
 
-    const safeTitle = (info.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
     const ext = format.ext || 'mp4';
     const filename = `${safeTitle}.${ext}`;
 
-    // yt-dlp-exec can give the direct URL by just using the format's url
+    // Direct URL from youtube-dl
     const downloadUrl = format.url;
 
     return {
@@ -129,8 +145,8 @@ const getDownloadUrl = async (url, formatId) => {
         filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0)
       }
     };
-  } catch (err) {
-    throw new Error(`Failed to get download URL: ${err.message}`);
+  } catch (error) {
+    throw new Error(`Failed to get download URL: ${error.message}`);
   }
 };
 
