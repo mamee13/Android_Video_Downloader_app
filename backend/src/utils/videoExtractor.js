@@ -4,17 +4,13 @@
  */
 
 const YTDlpWrap = require('yt-dlp-wrap').default;
-const path = require('path');
 const { validateUrl } = require('./urlValidator');
 
-// Initialize yt-dlp wrapper using project-local binary
-const ytDlpBinary = path.resolve(__dirname, './yt-dlp'); // points to src/yt-dlp
-const ytDlp = new YTDlpWrap(ytDlpBinary);
+// Initialize yt-dlp wrapper using the built-in yt-dlp-exec binary
+const ytDlp = new YTDlpWrap();
 
 /**
  * Normalize video formats for consistent response structure
- * @param {Array} formats - Raw formats from yt-dlp
- * @returns {Array} - Normalized formats
  */
 const normalizeFormats = (formats) => {
   if (!formats || !Array.isArray(formats)) return [];
