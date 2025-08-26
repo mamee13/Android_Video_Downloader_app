@@ -4,20 +4,10 @@
  */
 
 const YTDlpWrap = require('yt-dlp-wrap').default;
-const path = require('path');
 const { validateUrl } = require('./urlValidator');
 
-// Initialize yt-dlp wrapper
-let ytDlp;
-
-try {
-  // Use yt-dlp binary downloaded in project root (Render-friendly)
-  const ytDlpBinary = path.resolve(__dirname, '../yt-dlp'); // points to root ./yt-dlp
-  ytDlp = new YTDlpWrap(ytDlpBinary);
-} catch (error) {
-  console.error('Failed to initialize yt-dlp:', error);
-  throw error;
-}
+// Initialize yt-dlp wrapper using bundled yt-dlp-exec binary
+const ytDlp = new YTDlpWrap();
 
 /**
  * Normalize video formats for consistent response structure
@@ -52,10 +42,8 @@ const normalizeFormats = (formats) => {
  */
 const formatFileSize = (bytes) => {
   if (!bytes || isNaN(bytes)) return '0 B';
-
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
-
   return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
 };
 
@@ -66,22 +54,14 @@ const formatFileSize = (bytes) => {
  */
 const fetchVideoInfo = async (url) => {
   const validation = validateUrl(url);
-
-  if (!validation.isValid) {
-    throw new Error(validation.message);
-  }
+  if (!validation.isValid) throw new Error(validation.message);
 
   try {
-    // Get video info using yt-dlp
     const videoInfo = await ytDlp.getVideoInfo(url);
-
-    // Normalize and categorize formats
     const formats = normalizeFormats(videoInfo.formats);
-
-    // Group formats by type
-    const audioFormats = formats.filter(format => format.is_audio_only);
-    const videoFormats = formats.filter(format => format.is_video_only);
-    const combinedFormats = formats.filter(format => format.has_both);
+    const audioFormats = formats.filter(f => f.is_audio_only);
+    const videoFormats = formats.filter(f => f.is_video_only);
+    const combinedFormats = formats.filter(f => f.has_both);
 
     return {
       status: 'success',
@@ -99,11 +79,7 @@ const fetchVideoInfo = async (url) => {
         like_count: videoInfo.like_count || 0,
         comment_count: videoInfo.comment_count || 0
       },
-      formats: {
-        audio: audioFormats,
-        video: videoFormats,
-        combined: combinedFormats
-      }
+      formats: { audio: audioFormats, video: videoFormats, combined: combinedFormats }
     };
   } catch (error) {
     throw new Error(`Failed to fetch video info: ${error.message}`);
@@ -112,67 +88,42 @@ const fetchVideoInfo = async (url) => {
 
 /**
  * Format duration in human-readable format
- * @param {number} seconds - Duration in seconds
- * @returns {string} - Formatted duration
+ * @param {number} seconds
+ * @returns {string}
  */
 const formatDuration = (seconds) => {
   if (!seconds || isNaN(seconds)) return '0:00';
-
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = Math.floor(seconds % 60);
-
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  }
-
+  if (hours > 0) return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   return `${minutes}:${secs.toString().padStart(2, '0')}`;
 };
 
 /**
  * Get direct download URL for a specific format
- * @param {string} url - Video URL
- * @param {string} formatId - Format ID to download
- * @returns {Promise<Object>} - Download URL and filename
+ * @param {string} url
+ * @param {string} formatId
+ * @returns {Promise<Object>}
  */
 const getDownloadUrl = async (url, formatId) => {
   const validation = validateUrl(url);
-
-  if (!validation.isValid) {
-    throw new Error(validation.message);
-  }
-
-  if (!formatId) {
-    throw new Error('Format ID is required');
-  }
+  if (!validation.isValid) throw new Error(validation.message);
+  if (!formatId) throw new Error('Format ID is required');
 
   try {
-    // Get video info to extract filename
     const videoInfo = await ytDlp.getVideoInfo(url);
-
-    // Generate safe filename
-    const safeTitle = (videoInfo.title || 'video')
-      .replace(/[\\/:*?"<>|]/g, '_')
-      .substring(0, 100);
-
-    // Get format info
+    const safeTitle = (videoInfo.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
     const format = videoInfo.formats.find(f => f.format_id === formatId);
-
-    if (!format) {
-      throw new Error(`Format with ID ${formatId} not found`);
-    }
-
-    // Generate filename with appropriate extension
+    if (!format) throw new Error(`Format with ID ${formatId} not found`);
     const ext = format.ext || 'mp4';
     const filename = `${safeTitle}.${ext}`;
-
-    // Get direct download URL
     const downloadUrl = await ytDlp.getDirectDownloadUrl(url, formatId);
 
     return {
       status: 'success',
       download_url: downloadUrl,
-      filename: filename,
+      filename,
       format: {
         id: format.format_id,
         ext: format.ext,
@@ -185,7 +136,4 @@ const getDownloadUrl = async (url, formatId) => {
   }
 };
 
-module.exports = {
-  fetchVideoInfo,
-  getDownloadUrl
-};
+module.exports = { fetchVideoInfo, getDownloadUrl };
