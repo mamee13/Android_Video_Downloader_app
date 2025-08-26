@@ -10,14 +10,8 @@ const { validateUrl } = require('./urlValidator');
 // Initialize yt-dlp wrapper
 let ytDlp;
 
-try {
-  // Try to use system-installed yt-dlp
-  ytDlp = new YTDlpWrap();
-} catch (error) {
-  // If not found, use binary from node_modules
-  const ytDlpBinary = path.resolve(__dirname, '../../node_modules/yt-dlp-wrap/binaries/yt-dlp');
-  ytDlp = new YTDlpWrap(ytDlpBinary);
-}
+// Always use yt-dlp-wrap managed binary (works on Render/Linux)
+ytDlp = new YTDlpWrap();
 
 /**
  * Normalize video formats for consistent response structure
@@ -167,8 +161,6 @@ const getDownloadUrl = async (url, formatId) => {
     const filename = `${safeTitle}.${ext}`;
     
     // Get direct download URL
-    // Note: In a real implementation, you might need to use yt-dlp to generate
-    // a direct download URL or stream the content through your server
     const downloadUrl = await ytDlp.getDirectDownloadUrl(url, formatId);
     
     return {

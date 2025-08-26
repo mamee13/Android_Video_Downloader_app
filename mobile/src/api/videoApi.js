@@ -10,10 +10,8 @@ import { Platform } from 'react-native';
 // When using a hotspot, make sure your phone and PC are on the same network
 // If using phone as hotspot, try using 'localhost' instead of IP address
 // const API_BASE_URL = 'http://10.176.73.164:3000/api'; // Wi-Fi IP address
-const API_BASE_URL =
-  Platform.OS === 'android'
-    ? 'http://10.0.2.2:3000/api' // Emulator points to PC localhost
-    : 'http://localhost:3000/api'; // iOS simulator or dev on web
+// For emulator or real device using deployed backend
+const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
 
 // Create axios instance
 const api = axios.create({
