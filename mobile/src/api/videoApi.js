@@ -45,11 +45,16 @@ export const fetchVideoInfo = async (url) => {
  * Resolve a direct download URL for a specific format
  * @param {string} url - The original video URL
  * @param {string} formatId - The format ID to download
+ * @param {string} formatExt - The format extension (e.g., 'mp4', 'webm') - ADDED THIS PARAMETER
  * @returns {Promise<Object>} - Download URL and filename
  */
-export const resolveDownloadUrl = async (url, formatId) => {
+export const resolveDownloadUrl = async (url, formatId, formatExt) => { // <-- MODIFIED LINE: Added formatExt
   try {
-    const response = await api.post('/resolve', { url, format_id: formatId });
+    const response = await api.post('/resolve', { 
+      url, 
+      formatId: formatId, // Changed from format_id to formatId to match backend
+      ext: formatExt // <-- ADDED THIS LINE: Sending the extension
+    });
     return response.data;
   } catch (error) {
     console.error('Error resolving download URL:', error);

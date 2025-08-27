@@ -10,7 +10,7 @@ const { validateUrl } = require('../utils/urlValidator');
  */
 router.post('/', async (req, res) => {
   try {
-    const { url, formatId } = req.body;
+    const { url, formatId, ext } = req.body; // Add 'ext' here
     
     if (!url) {
       return res.status(400).json({
@@ -25,6 +25,14 @@ router.post('/', async (req, res) => {
         message: 'Format ID is required'
       });
     }
+
+    // You might also want to validate 'ext' if it's crucial for your videoExtractor
+    // if (!ext) {
+    //   return res.status(400).json({
+    //     status: 'error',
+    //     message: 'Format extension is required'
+    //   });
+    // }
     
     // Validate URL
     const validation = validateUrl(url);
@@ -35,8 +43,8 @@ router.post('/', async (req, res) => {
       });
     }
     
-    // Get download URL
-    const downloadInfo = await getDownloadUrl(url, formatId);
+    // Get download URL - assuming getDownloadUrl can handle both formatId and ext
+    const downloadInfo = await getDownloadUrl(url, formatId, ext); // Pass 'ext' here
     
     return res.status(200).json(downloadInfo);
   } catch (error) {
