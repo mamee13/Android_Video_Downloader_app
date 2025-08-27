@@ -110,12 +110,17 @@ const fetchVideoInfo = async (url) => {
  * @param {string} formatId
  * @returns {Promise<Object>}
  */
-const getDownloadUrl = async (url, formatId) => {
+const youtubedl = require('youtube-dl-exec');
+const { validateUrl, formatFileSize } = require('./utils'); // adjust import paths
+
+const getDownloadUrl = async (url, formatId, ext) => {
+  // Validate inputs
   const validation = validateUrl(url);
   if (!validation.isValid) throw new Error(validation.message);
   if (!formatId) throw new Error('Format ID is required');
 
   try {
+    // Fetch video info
     const videoInfo = await youtubedl(url, {
       dumpSingleJson: true,
       noWarnings: true,
@@ -124,19 +129,25 @@ const getDownloadUrl = async (url, formatId) => {
       youtubeSkipDashManifest: true
     });
 
-    const safeTitle = (videoInfo.title || 'video').replace(/[\\/:*?"<>|]/g, '_').substring(0, 100);
-    const format = videoInfo.formats.find(f => f.format_id === formatId);
-    if (!format) throw new Error(`Format with ID ${formatId} not found`);
+    const safeTitle = (videoInfo.title || 'video')
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .substring(0, 100);
 
-    const ext = format.ext || 'mp4';
-    const filename = `${safeTitle}.${ext}`;
+    // Find the correct format
+    let format;
+    if (ext) {
+      format = videoInfo.formats.find(f => f.format_id === formatId && f.ext === ext);
+    } else {
+      format = videoInfo.formats.find(f => f.format_id === formatId);
+    }
 
-    // Direct URL from youtube-dl
-    const downloadUrl = format.url;
+    if (!format) throw new Error(`Format with ID ${formatId}${ext ? ` and extension ${ext}` : ''} not found`);
+
+    const filename = `${safeTitle}.${format.ext || 'mp4'}`;
 
     return {
       status: 'success',
-      download_url: downloadUrl,
+      download_url: format.url,
       filename,
       format: {
         id: format.format_id,
@@ -146,8 +157,11 @@ const getDownloadUrl = async (url, formatId) => {
       }
     };
   } catch (error) {
-    throw new Error(`Failed to get download URL: ${error.message}`);
+    throw new Error(`Failed to download file, please try again: ${error.message}`);
   }
 };
+
+module.exports = { getDownloadUrl };
+
 
 module.exports = { fetchVideoInfo, getDownloadUrl };
