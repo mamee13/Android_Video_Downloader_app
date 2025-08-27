@@ -110,8 +110,6 @@ const fetchVideoInfo = async (url) => {
  * @param {string} formatId
  * @returns {Promise<Object>}
  */
-const youtubedl = require('youtube-dl-exec');
-const { validateUrl, formatFileSize } = require('./utils'); // adjust import paths
 
 const getDownloadUrl = async (url, formatId, ext) => {
   // Validate inputs
