@@ -46,13 +46,14 @@ const handleDownload = async () => {
       // Modify this line to pass formatId and formatExt
       const downloadInfo = await resolveDownloadUrl(url, formatId, formatExt); 
 
-      // Download the file
+      // Download the file with custom headers if provided by backend
       const result = await downloadFile(
         downloadInfo.download_url,
         downloadInfo.filename,
         (progress) => {
           setDownloadProgress(progress);
-        }
+        },
+        downloadInfo.headers || {} // Pass headers from backend if available
       );
 
       Alert.alert(

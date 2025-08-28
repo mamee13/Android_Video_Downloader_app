@@ -113,18 +113,22 @@ const fetchVideoInfo = async (url) => {
 
 const getDownloadUrl = async (url, formatId, ext) => {
   // Validate inputs
+  console.log('getDownloadUrl', url, formatId, ext);
   const validation = validateUrl(url);
   if (!validation.isValid) throw new Error(validation.message);
   if (!formatId) throw new Error('Format ID is required');
 
   try {
-    // Fetch video info
+    // Fetch video info with additional options for better compatibility
     const videoInfo = await youtubedl(url, {
       dumpSingleJson: true,
       noWarnings: true,
       noCheckCertificate: true,
       preferFreeFormats: true,
-      youtubeSkipDashManifest: true
+      youtubeSkipDashManifest: true,
+      addHeader: [
+        'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+      ]
     });
 
     const safeTitle = (videoInfo.title || 'video')
@@ -142,6 +146,7 @@ const getDownloadUrl = async (url, formatId, ext) => {
     if (!format) throw new Error(`Format with ID ${formatId}${ext ? ` and extension ${ext}` : ''} not found`);
 
     const filename = `${safeTitle}.${format.ext || 'mp4'}`;
+    console.log('filename', filename);
 
     return {
       status: 'success',
@@ -152,14 +157,18 @@ const getDownloadUrl = async (url, formatId, ext) => {
         ext: format.ext,
         resolution: format.resolution || 'unknown',
         filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0)
+      },
+      // Include headers that might be needed for download
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Referer': url
       }
     };
   } catch (error) {
+    console.error('getDownloadUrl error', error);
     throw new Error(`Failed to download file, please try again: ${error.message}`);
   }
 };
-
-module.exports = { getDownloadUrl };
 
 
 module.exports = { fetchVideoInfo, getDownloadUrl };

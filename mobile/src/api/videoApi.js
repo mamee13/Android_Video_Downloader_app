@@ -6,11 +6,6 @@ import { Platform } from 'react-native';
 // For Android emulator
 // const API_BASE_URL = 'http://10.0.2.2:3000/api'; 
 
-// For physical devices, use your computer's IP address
-// When using a hotspot, make sure your phone and PC are on the same network
-// If using phone as hotspot, try using 'localhost' instead of IP address
-// const API_BASE_URL = 'http://10.176.73.164:3000/api'; // Wi-Fi IP address
-// For emulator or real device using deployed backend
 const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
 
 // Create axios instance
@@ -70,9 +65,10 @@ export const resolveDownloadUrl = async (url, formatId, formatExt) => { // <-- M
  * @param {string} url - The direct download URL
  * @param {string} filename - The filename to save as
  * @param {Function} progressCallback - Callback for download progress
+ * @param {Object} customHeaders - Optional custom headers for the download
  * @returns {Promise<Object>} - Information about the downloaded file
  */
-export const downloadFile = async (url, filename, progressCallback) => {
+export const downloadFile = async (url, filename, progressCallback, customHeaders = {}) => {
   try {
     // Create downloads directory if it doesn't exist
     const downloadDir = `${FileSystem.documentDirectory}downloads`;
@@ -86,11 +82,22 @@ export const downloadFile = async (url, filename, progressCallback) => {
     const sanitizedFilename = filename.replace(/[/\\?%*:|"<>]/g, '-');
     const fileUri = `${downloadDir}/${sanitizedFilename}`;
     
-    // Download the file
+    // Merge custom headers with default headers to avoid 403 errors
+    const headers = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+      'Accept': '*/*',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Encoding': 'gzip, deflate, br',
+      'Connection': 'keep-alive',
+      'Upgrade-Insecure-Requests': '1',
+      ...customHeaders // Override with any custom headers provided
+    };
+    
+    // Download the file with proper headers
     const downloadResumable = FileSystem.createDownloadResumable(
       url,
       fileUri,
-      {},
+      { headers },
       (downloadProgress) => {
         const progress = downloadProgress.totalBytesWritten / downloadProgress.totalBytesExpectedToWrite * 100;
         progressCallback(progress);
