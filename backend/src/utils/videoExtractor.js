@@ -120,15 +120,34 @@ const getDownloadUrl = async (url, formatId, ext) => {
 
   try {
     // Fetch video info with additional options for better compatibility
+    // Random delay between 1-4 seconds to prevent rate limiting
+    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 3000));
+
+    const userAgents = [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (Linux; Android 14; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
+    ];
+
+    const headers = {
+      'User-Agent': userAgents[Math.floor(Math.random() * userAgents.length)],
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+      'Accept-Language': 'en-US,en;q=0.5',
+      'Referer': url,
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-User': '?1'
+    };
+
     const videoInfo = await youtubedl(url, {
       dumpSingleJson: true,
       noWarnings: true,
       noCheckCertificate: true,
       preferFreeFormats: true,
       youtubeSkipDashManifest: true,
-      addHeader: [
-        'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-      ]
+      addHeader: Object.entries(headers).map(([k, v]) => `${k}:${v}`)
     });
 
     const safeTitle = (videoInfo.title || 'video')
@@ -158,11 +177,8 @@ const getDownloadUrl = async (url, formatId, ext) => {
         resolution: format.resolution || 'unknown',
         filesize_formatted: formatFileSize(format.filesize || format.filesize_approx || 0)
       },
-      // Include headers that might be needed for download
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-        'Referer': url
-      }
+      // Forward the actual security headers used
+      headers: headers
     };
   } catch (error) {
     console.error('getDownloadUrl error', error);

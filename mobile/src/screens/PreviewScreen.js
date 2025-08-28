@@ -7,10 +7,20 @@ import {
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
-  Alert
+  Alert,
+  ScrollView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { resolveDownloadUrl, downloadFile } from '../api/videoApi';
+import { resolveDownloadUrl } from '../api/videoApi';
+import * as FileSystem from 'expo-file-system';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const DOWNLOADS_DIR = `${FileSystem.documentDirectory}downloads/`;
+
+// Make sure the folder exists
+FileSystem.getInfoAsync(DOWNLOADS_DIR).then(info => {
+  if (!info.exists) FileSystem.makeDirectoryAsync(DOWNLOADS_DIR, { intermediates: true });
+});
 
 const PreviewScreen = ({ route, navigation }) => {
   const { videoInfo, url } = route.params;
@@ -19,51 +29,58 @@ const PreviewScreen = ({ route, navigation }) => {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
 
-  // Handle format selection
   const handleFormatSelect = (format) => {
-    if (!isDownloading) {
-      setSelectedFormat(format);
-    }
+    if (!isDownloading) setSelectedFormat(format);
   };
 
-  // Start download process
-const handleDownload = async () => {
+  const handleDownload = async () => {
     if (!selectedFormat) {
       Alert.alert('Error', 'Please select a format first');
       return;
     }
-
-    // This is the change: Pass both id and ext
-    const formatId = selectedFormat.id;
-    const formatExt = selectedFormat.ext; // Add this line
 
     setLoading(true);
     setIsDownloading(true);
     setDownloadProgress(0);
 
     try {
-      // Get direct download URL
-      // Modify this line to pass formatId and formatExt
-      const downloadInfo = await resolveDownloadUrl(url, formatId, formatExt); 
+      const { id, ext } = selectedFormat;
+      const downloadInfo = await resolveDownloadUrl(url, id, ext);
+      const fileUri = `${DOWNLOADS_DIR}${downloadInfo.filename}`;
 
-      // Download the file with custom headers if provided by backend
-      const result = await downloadFile(
+      const downloadResumable = FileSystem.createDownloadResumable(
         downloadInfo.download_url,
-        downloadInfo.filename,
-        (progress) => {
-          setDownloadProgress(progress);
-        },
-        downloadInfo.headers || {} // Pass headers from backend if available
+        fileUri,
+        {},
+        (progressEvent) => {
+          const progress = progressEvent.totalBytesWritten / progressEvent.totalBytesExpectedToWrite;
+          setDownloadProgress(progress * 100);
+        }
       );
 
-      Alert.alert(
-        'Download Complete',
-        `File saved as ${result.filename}`,
-        [
-          { text: 'View Downloads', onPress: () => navigation.navigate('Downloads') },
-          { text: 'OK', onPress: () => {} }
-        ]
-      );
+      const result = await downloadResumable.downloadAsync();
+
+      // Save metadata for DownloadsScreen
+      const downloadsJSON = await AsyncStorage.getItem('downloads');
+      const downloads = downloadsJSON ? JSON.parse(downloadsJSON) : [];
+      const fileInfo = {
+        id: Date.now().toString(),
+        filename: downloadInfo.filename,
+        uri: result.uri,
+        thumbnail: videoInfo.info.thumbnail,
+        size: selectedFormat.filesize || 0,
+        size_formatted: selectedFormat.filesize_formatted || 'N/A',
+        date: Date.now(),
+        date_formatted: new Date().toLocaleString(),
+      };
+      downloads.unshift(fileInfo); // latest first
+      await AsyncStorage.setItem('downloads', JSON.stringify(downloads));
+
+      Alert.alert('Download Complete', `${downloadInfo.filename} saved!`, [
+        { text: 'View Downloads', onPress: () => navigation.navigate('Downloads') },
+        { text: 'OK' }
+      ]);
+
     } catch (error) {
       Alert.alert('Download Failed', error.message);
     } finally {
@@ -73,15 +90,13 @@ const handleDownload = async () => {
     }
   };
 
-  // Cancel download
   const handleCancelDownload = () => {
     setIsDownloading(false);
     setDownloadProgress(0);
     Alert.alert('Download Cancelled', 'The download has been cancelled');
   };
 
-  // Render format item
-  const renderFormatItem = ({ item, index }) => {
+  const renderFormatItem = ({ item }) => {
     const isSelected = selectedFormat && selectedFormat.id === item.id && selectedFormat.ext === item.ext;
     const disabled = isDownloading;
 
@@ -118,88 +133,66 @@ const handleDownload = async () => {
 
   return (
     <View style={styles.container}>
-      {/* Video Preview */}
-      <View style={styles.previewContainer}>
-        <Image
-          source={{ uri: videoInfo.info.thumbnail || 'https://via.placeholder.com/480x360' }}
-          style={styles.thumbnail}
-          resizeMode="cover"
-        />
-        <View style={styles.videoInfo}>
-          <Text style={styles.videoTitle} numberOfLines={2}>
-            {videoInfo.info.title}
-          </Text>
-          <Text style={styles.videoDetails}>
-            {videoInfo.platform} • {videoInfo.info.duration_formatted}
-          </Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
+        <View style={styles.previewContainer}>
+          <Image
+            source={{ uri: videoInfo.info.thumbnail || 'https://via.placeholder.com/480x360' }}
+            style={styles.thumbnail}
+            resizeMode="cover"
+          />
+          <View style={styles.videoInfo}>
+            <Text style={styles.videoTitle} numberOfLines={2}>
+              {videoInfo.info.title}
+            </Text>
+            <Text style={styles.videoDetails}>
+              {videoInfo.platform} • {videoInfo.info.duration_formatted}
+            </Text>
+          </View>
         </View>
-      </View>
 
-      {/* Format Selection */}
-      <View style={styles.formatsContainer}>
-        <Text style={styles.sectionTitle}>Select Format</Text>
+        <View style={styles.formatsContainer}>
+          <Text style={styles.sectionTitle}>Select Format</Text>
 
-        {/* Audio Only Section */}
-        <Text style={styles.formatTypeTitle}>Audio Only</Text>
-        <FlatList
-          data={videoInfo.formats.audio}
-          renderItem={renderFormatItem}
-          keyExtractor={(item, index) => `audio-${item.id}-${index}`}
-          scrollEnabled={false}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>No audio formats available</Text>
-          }
-        />
+          <Text style={styles.formatTypeTitle}>Audio Only</Text>
+          <FlatList
+            data={videoInfo.formats.audio}
+            renderItem={renderFormatItem}
+            keyExtractor={(item, index) => `audio-${item.id}-${index}`}
+            scrollEnabled={false}
+            ListEmptyComponent={<Text style={styles.emptyText}>No audio formats available</Text>}
+          />
 
-        {/* Video with Audio Section */}
-        <Text style={styles.formatTypeTitle}>Video with Audio</Text>
-        <FlatList
-          data={videoInfo.formats.combined}
-          renderItem={renderFormatItem}
-          keyExtractor={(item, index) => `combined-${item.id}-${index}`}
-          scrollEnabled={false}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>No combined formats available</Text>
-          }
-        />
-      </View>
+          <Text style={styles.formatTypeTitle}>Video with Audio</Text>
+          <FlatList
+            data={videoInfo.formats.combined}
+            renderItem={renderFormatItem}
+            keyExtractor={(item, index) => `combined-${item.id}-${index}`}
+            scrollEnabled={false}
+            ListEmptyComponent={<Text style={styles.emptyText}>No combined formats available</Text>}
+          />
+        </View>
+      </ScrollView>
 
-      {/* Download Button */}
       <View style={styles.downloadContainer}>
         {isDownloading ? (
           <View style={styles.progressContainer}>
             <View style={styles.progressBarContainer}>
-              <View
-                style={[styles.progressBar, { width: `${downloadProgress}%` }]}
-              />
+              <View style={[styles.progressBar, { width: `${downloadProgress}%` }]} />
             </View>
             <Text style={styles.progressText}>{downloadProgress.toFixed(1)}%</Text>
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={handleCancelDownload}
-            >
+            <TouchableOpacity style={styles.cancelButton} onPress={handleCancelDownload}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity
-            style={[
-              styles.downloadButton,
-              (!selectedFormat || loading) && styles.downloadButtonDisabled
-            ]}
+            style={[styles.downloadButton, (!selectedFormat || loading) && styles.downloadButtonDisabled]}
             onPress={handleDownload}
             disabled={!selectedFormat || loading}
           >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
+            {loading ? <ActivityIndicator color="#fff" /> : (
               <>
-                <Ionicons
-                  name="cloud-download-outline"
-                  size={20}
-                  color="#fff"
-                  style={styles.buttonIcon}
-                />
+                <Ionicons name="cloud-download-outline" size={20} color="#fff" style={styles.buttonIcon} />
                 <Text style={styles.downloadButtonText}>Download</Text>
               </>
             )}
@@ -217,7 +210,7 @@ const styles = StyleSheet.create({
   videoInfo: { marginTop: 10 },
   videoTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   videoDetails: { fontSize: 14, color: '#666', marginTop: 5 },
-  formatsContainer: { flex: 1, padding: 15 },
+  formatsContainer: { padding: 15 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, color: '#333' },
   formatTypeTitle: { fontSize: 16, fontWeight: '600', marginTop: 10, marginBottom: 5, color: '#555' },
   formatItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 10, borderWidth: 1, borderColor: '#eee', borderRadius: 8, marginBottom: 8 },
@@ -227,7 +220,7 @@ const styles = StyleSheet.create({
   formatDetails: { fontSize: 13, color: '#666', marginTop: 3 },
   formatSelection: { marginLeft: 10 },
   emptyText: { fontSize: 14, color: '#999', fontStyle: 'italic', textAlign: 'center', marginVertical: 10 },
-  downloadContainer: { padding: 15, borderTopWidth: 1, borderTopColor: '#eee' },
+  downloadContainer: { padding: 15, borderTopWidth: 1, borderTopColor: '#eee', backgroundColor: '#fff' },
   downloadButton: { backgroundColor: '#2196F3', borderRadius: 8, height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   downloadButtonDisabled: { backgroundColor: '#a0d1fb' },
   buttonIcon: { marginRight: 8 },

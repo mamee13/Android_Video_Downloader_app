@@ -4,9 +4,9 @@ import { Platform } from 'react-native';
 
 // Configure API base URL
 // For Android emulator
-// const API_BASE_URL = 'http://10.0.2.2:3000/api'; 
+const API_BASE_URL = 'http://10.0.2.2:3000/api'; 
 
-const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
+// const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
 
 // Create axios instance
 const api = axios.create({
@@ -82,15 +82,37 @@ export const downloadFile = async (url, filename, progressCallback, customHeader
     const sanitizedFilename = filename.replace(/[/\\?%*:|"<>]/g, '-');
     const fileUri = `${downloadDir}/${sanitizedFilename}`;
     
-    // Merge custom headers with default headers to avoid 403 errors
+    // Enhanced headers to prevent 403 Forbidden errors
+    const userAgents = [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_5_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Safari/605.1.15'
+    ];
+    
+    // Get origin from download URL for referer
+    const urlObj = new URL(url);
+    const origin = urlObj.origin;
+
+    // Randomized request delay to mimic human behavior (0-2.5s)
+    await new Promise(resolve => setTimeout(resolve, Math.random() * 2500));
+
     const headers = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-      'Accept': '*/*',
-      'Accept-Language': 'en-US,en;q=0.9',
+      'User-Agent': userAgents[Math.floor(Math.random() * userAgents.length)],
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+      'Accept-Language': 'en-US,en;q=0.5',
       'Accept-Encoding': 'gzip, deflate, br',
       'Connection': 'keep-alive',
+      'Referer': origin,
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-User': '?1',
       'Upgrade-Insecure-Requests': '1',
-      ...customHeaders // Override with any custom headers provided
+      'Sec-Ch-Ua': '"Chromium";v="126", "Google Chrome";v="126", "Not-A.Brand";v="24"',
+      'Sec-Ch-Ua-Mobile': '?0',
+      'Sec-Ch-Ua-Platform': '"Windows"',
+      ...customHeaders
     };
     
     // Download the file with proper headers

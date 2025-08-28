@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const path = require('path');
 
 // Import routes
 const healthRoutes = require('./routes/health');
@@ -37,8 +38,7 @@ app.use('/api', apiLimiter);
 app.use('/api/health', healthRoutes);
 app.use('/api/fetch', fetchRoutes);
 app.use('/api/resolve', resolveRoutes);
-// Optional proxy route
-// app.use('/api/proxy', proxyRoutes);
+app.use('/downloads', express.static(path.join(__dirname, '../downloads')));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
