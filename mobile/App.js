@@ -1,18 +1,62 @@
-import React from 'react';
+// mobile/App.js
+import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-
-// Import screens
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import DownloadsScreen from './src/screens/DownloadsScreen';
-import PreviewScreen from './src/screens/PreviewScreen'; // ✅ Import your preview screen
+import PreviewScreen from './src/screens/PreviewScreen';
 
 // Create navigators
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+
+const App = () => {
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
+
+  useEffect(() => {
+    const checkOnboarding = async () => {
+      const hasSeen = await AsyncStorage.getItem('hasSeenOnboarding');
+      setHasSeenOnboarding(hasSeen === 'true');
+    };
+    checkOnboarding();
+  }, []);
+
+  return (
+    <NavigationContainer>
+      {hasSeenOnboarding ? (
+        <Stack.Navigator>
+          <Stack.Screen
+            name="MainTabs"
+            component={TabNavigator}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="Preview"
+            component={PreviewScreen}
+            options={{ title: 'Video Preview' }}
+          />
+        </Stack.Navigator>
+      ) : (
+        <Stack.Navigator>
+          <Stack.Screen
+            name="Onboarding"
+            component={OnboardingScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="MainTabs"
+            component={TabNavigator}
+            options={{ headerShown: false }}
+          />
+        </Stack.Navigator>
+      )}
+    </NavigationContainer>
+  );
+};
 
 // Tab Navigator (for Home + Downloads)
 function TabNavigator() {
@@ -35,40 +79,18 @@ function TabNavigator() {
         headerShown: true,
       })}
     >
-      <Tab.Screen 
-        name="Home" 
-        component={HomeScreen} 
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
         options={{ title: 'Video Downloader' }}
       />
-      <Tab.Screen 
-        name="Downloads" 
-        component={DownloadsScreen} 
+      <Tab.Screen
+        name="Downloads"
+        component={DownloadsScreen}
         options={{ title: 'My Downloads' }}
       />
     </Tab.Navigator>
   );
 }
 
-// Main App with Stack (so we can push PreviewScreen)
-export default function App() {
-  return (
-    <NavigationContainer>
-      <StatusBar style="auto" />
-      <Stack.Navigator>
-        {/* Bottom Tabs */}
-        <Stack.Screen 
-          name="MainTabs" 
-          component={TabNavigator} 
-          options={{ headerShown: false }} 
-        />
-
-        {/* Preview screen */}
-        <Stack.Screen 
-          name="Preview" 
-          component={PreviewScreen} 
-          options={{ title: 'Video Preview' }}
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
-  );
-}
+export default App;

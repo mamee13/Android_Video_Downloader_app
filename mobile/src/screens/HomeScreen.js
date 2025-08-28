@@ -64,8 +64,8 @@ const HomeScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.header}>
           <Ionicons name="cloud-download-outline" size={80} color="#2196F3" />
-          <Text style={styles.title}>Video Downloader</Text>
-          <Text style={styles.subtitle}>Download videos from YouTube, TikTok, Instagram</Text>
+          <Text style={styles.title}>Tiktok Video Downloader</Text>
+          <Text style={styles.subtitle}>Download videos from TikTok without any Watermark</Text>
         </View>
         
         <View style={styles.inputContainer}>

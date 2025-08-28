@@ -4,39 +4,34 @@
     "slug": "video-downloader-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./src/assets/icon.svg",
+    "icon": "./src/assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./src/assets/splash.svg",
+      "image": "./src/assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "extra": {
       "eas": {
-        "projectId": "video-downloader-app"
+        "projectId": "5598db1e-c126-49aa-9b42-a9165664feee"
       }
     },
-    "hostUri": "localhost:3000",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/adaptive-icon.svg",
+        "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "permissions": [
-        "WRITE_EXTERNAL_STORAGE",
-        "READ_EXTERNAL_STORAGE"
-      ],
+      "permissions": ["WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE"],
       "package": "com.videodownloader.app"
     },
     "web": {
-      "favicon": "./src/assets/favicon.svg"
+      "favicon": "./src/assets/favicon.png"
     },
-    "plugins": []
+    "plugins": [],
+    "owner": "mamee13"
   }
 }

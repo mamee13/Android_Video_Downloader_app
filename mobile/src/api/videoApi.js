@@ -4,9 +4,9 @@ import { Platform } from 'react-native';
 
 // Configure API base URL
 // For Android emulator
-const API_BASE_URL = 'http://10.0.2.2:3000/api'; 
+// const API_BASE_URL = 'http://10.0.2.2:3000/api'; 
 
-// const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
+const API_BASE_URL = 'https://android-video-downloader-app.onrender.com/api';
 
 // Create axios instance
 const api = axios.create({
