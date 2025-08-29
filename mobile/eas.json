@@ -1,7 +1,6 @@
 {
   "cli": {
-    "version": ">= 3.17.0",
-    "appVersionSource": "remote"
+    "version": ">= 3.17.0"
   },
   "build": {
     "development": {
@@ -13,9 +12,7 @@
     },
     "production": {
       "autoIncrement": true,
-      "env": {
-        "NODE_VERSION": "20.0.0"
-      }
+      "node": "22" 
     }
   },
   "submit": {
